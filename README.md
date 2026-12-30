@@ -39,7 +39,7 @@ Dokumen kebutuhan lengkap ada di [`spesifikasi_web_katalog_sewa_arsip_peminjaman
 
 - [Next.js 16](https://nextjs.org) (App Router, Route Handlers, Turbopack) + React 19 + TypeScript
 - Tailwind CSS v4 + CSS kustom (`src/app/globals.css`)
-- SQLite (`better-sqlite3`) + Drizzle ORM — skema & migrasi otomatis di `src/db`
+- MySQL + Drizzle ORM — koneksi pool di `src/db`, skema di `database/skema-mysql-hima-ti.sql`
 - `sharp` untuk konversi foto barang ke WebP
 - `qrcode` untuk merender QRIS dinamis menjadi PNG di server
 - Motion untuk animasi halaman publik (admin tanpa flip/rotasi)
@@ -52,7 +52,7 @@ Dokumen kebutuhan lengkap ada di [`spesifikasi_web_katalog_sewa_arsip_peminjaman
 
 - **Node.js 20.9+** (disarankan versi LTS terbaru; proyek ini dikembangkan dengan Node 26)
 - **npm**
-- Windows, Linux, atau macOS. `better-sqlite3` dan `sharp` memakai berkas native (biasanya tersedia sebagai prebuilt; bila tidak, perlu build tools).
+- Windows, Linux, atau macOS. `sharp` memakai berkas native (biasanya tersedia sebagai prebuilt; bila tidak, perlu build tools).
 
 ---
 
@@ -309,7 +309,7 @@ Semua respons JSON memakai bentuk `{ ok: true, ... }` atau `{ ok: false, error }
 
 ```text
 .
-├─ data/                         # SQLite (app.db) — dibuat otomatis, di-gitignore
+├─ database/                   # skema-mysql-hima-ti.sql (import manual ke MySQL)
 ├─ public/assets/logo-himati.png # Logo resmi HIMA TI POLNES
 ├─ referensi/                    # Gambar referensi visual (tidak dipakai runtime)
 ├─ spesifikasi_web_katalog_sewa_arsip_peminjaman.md
@@ -328,7 +328,7 @@ Semua respons JSON memakai bentuk `{ ok: true, ... }` atau `{ ok: false, error }
 │  │  ├─ providers/              # ThemeProvider, CartProvider
 │  │  └─ ui/                     # Drawer, ThemeToggle, PageTransition, RippleEdge, dll.
 │  ├─ config/brand.ts            # Identitas, logo, SOCIAL_LINKS, EXTERNAL_LINKS (Form Peminjaman & Rekap Surat Masuk)
-│  ├─ db/                        # schema, migrate, seed, koneksi SQLite
+│  ├─ db/                        # schema, seed, koneksi MySQL (pool)
 │  └─ lib/                       # constants, queries, state-machine, payment, qris, settings, storage, validation, utils, checklist, dll.
 ├─ storage/uploads/{items,docs,posters,qris}/ # Berkas unggahan — di-gitignore
 └─ vitest.config.mts
@@ -366,12 +366,12 @@ Checklist manual yang sudah diverifikasi di browser:
 
 ## Catatan Deployment
 
-- Jalankan sebagai proses Node.js biasa (`npm run build` lalu `npm run start`), bukan static export/edge, karena memakai `better-sqlite3`, `sharp`, dan filesystem.
+- Jalankan sebagai proses Node.js biasa (`npm run build` lalu `npm run start`), bukan static export/edge, karena memakai `sharp`, filesystem, dan koneksi MySQL (`DB_*`).
 - **Netlify**: folder `netlify-upload/` berisi `hima-ti-arsip-sewa-netlify.zip` (sumber bersih + `netlify.toml` dengan `@netlify/plugin-nextjs`) dan panduan singkat. Netlify Drop **tidak** bisa menjalankan proyek ini karena butuh build Next.js dan server, bukan sekadar berkas statis — deploy harus lewat GitHub (**Import an existing project**) atau Netlify CLI.
-  - **Mode serverless/ephemeral (otomatis di Netlify Functions)**: karena folder proyek Netlify Functions read-only, `src/lib/runtime-env.ts` mendeteksi runtime serverless (`AWS_LAMBDA_FUNCTION_NAME`/`LAMBDA_TASK_ROOT`/`NETLIFY=true` atau env `HIMATI_EPHEMERAL=1`) lalu mengarahkan SQLite ke `/tmp/himati/data/app.db` dan unggahan ke `/tmp/himati/storage/`. Database dimigrasi + di-seed otomatis saat cold start (termasuk QRIS resmi dari salinan base64 di `src/lib/qris-image-data.ts` bila aset publik tidak ter-bundle), dan sesi admin memakai cookie bertanda tangan HMAC (`AUTH_SECRET`/`ADMIN_PASSWORD`) agar tidak bergantung pada tabel `sessions` di `/tmp`. Dengan begitu situs Netlify bisa dibuka untuk **demo/pratinjau**.
-  - **Batasan Netlify**: data di `/tmp` **tidak persisten dan tidak dibagi antar instance Functions** — pengajuan/pembayaran/perubahan admin bisa hilang saat cold start/redeploy atau tidak terlihat di instance lain, dan unggahan foto/surat ikut hilang. Untuk penggunaan nyata dengan database & unggahan, pakai host Node.js dengan disk persisten (VPS, Render/Railway dengan volume, dsb.). Di Netlify, set env `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, dan `AUTH_SECRET` (nilai acak panjang) lewat Site configuration → Environment variables.
+  - **Database di Netlify**: aplikasi memakai **MySQL online** (env `DB_*` di Site configuration → Environment variables). Netlify tidak bisa mengakses MySQL di `127.0.0.1`; kamu harus menyediakan MySQL yang dapat dijangkau dari internet (mis. Aiven/Render/VPS), import `database/skema-mysql-hima-ti.sql`, lalu set `ADMIN_EMAIL`/`ADMIN_PASSWORD` dan jalankan `npm run db:seed` sekali dari komputer (env diarahkan ke MySQL online). Lihat `netlify-upload/CARA-UPLOAD-NETLIFY.md`.
+  - **Unggahan di Netlify**: folder Netlify Functions read-only, sehingga unggahan (foto barang, surat, QRIS) diarahkan `storageRootDir()` ke `/tmp/himati/storage/`. Isi `/tmp` **tidak persisten dan tidak dibagi antar instance** — unggahan bisa hilang saat cold start/redeploy. Untuk arsip surat + unggahan yang persisten, gunakan host Node.js dengan disk persisten (VPS, Render/Railway dengan volume).
 - Di balik reverse proxy HTTPS, set `COOKIE_SECURE=true` dan naikkan batas ukuran body (mis. Nginx `client_max_body_size 50m`) agar unggahan 5 foto × 8 MB tidak ditolak proxy.
-- Pastikan direktori `data/` dan `storage/uploads/` dapat ditulis dan ikut dipersistenkan/di-backup.
+- Pastikan direktori `storage/uploads/` dapat ditulis.
 - Dibangun untuk **MySQL permanen** (Laragon / host online / VPS dengan disk persisten). Konfigurasi lewat `DB_*` (`src/db/index.ts`).
 - Sebelum publikasi: pastikan `ADMIN_EMAIL`/`ADMIN_PASSWORD` sudah diset (tidak ada default di source), periksa kembali rekening/QRIS/nomor WhatsApp konfirmasi di `PAYMENT_INFO` (`src/config/brand.ts`) dan nomor WhatsApp kedua CP di menu **Contact Person**, serta unggah foto asli barang lewat panel admin.
 - Pembayaran bersifat **verifikasi manual** oleh admin (tidak ada webhook payment gateway): pemohon transfer ke Bank Mandiri / scan QRIS lalu konfirmasi via WhatsApp dan menandai sudah bayar; admin mengecek mutasi rekening/QRIS/tunai lalu mengonfirmasi LUNAS.

@@ -1,10 +1,12 @@
 [build]
-  command = "npm run db:seed && npm run build"
+  command = "npm run build"
   publish = ".next"
 
 [build.environment]
   NODE_VERSION = "22"
-  # Netlify Functions read-only & sementara: paksa DB/unggahan ke /tmp (mode demo).
+  # Netlify Functions read-only: unggahan (foto/surat/QRIS) diarahkan ke /tmp.
+  # Database memakai MySQL online lewat env DB_* (lihat .env.example); skema
+  # di-import via `database/skema-mysql-hima-ti.sql`, lalu seed manual `npm run db:seed`.
   HIMATI_EPHEMERAL = "1"
 
 [[plugins]]
