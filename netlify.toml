@@ -1,0 +1,11 @@
+[build]
+  command = "npm run db:seed && npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Netlify Functions read-only & sementara: paksa DB/unggahan ke /tmp (mode demo).
+  HIMATI_EPHEMERAL = "1"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
