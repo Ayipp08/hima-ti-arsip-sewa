@@ -84,14 +84,17 @@ npm run build
 npm run start
 ```
 
-### Akun Admin Default
+### Akun Admin
 
-| Field | Nilai default |
+Akun admin **tidak** punya nilai default lagi. Tetapkan lewat environment `ADMIN_EMAIL` dan `ADMIN_PASSWORD` **sebelum** menjalankan `npm run db:seed` pertama kali:
+
+| Variabel | Keterangan |
 | --- | --- |
-| Email | `admin.drthimati@gmail.com` |
-| Password | `qm0IruZ7` |
+| `ADMIN_EMAIL` | Email akun admin awal (wajib). |
+| `ADMIN_PASSWORD` | Kata sandi akun admin awal (wajib, min. 8 karakter). |
+| `ADMIN_NAME` | Nama admin yang tampil di audit log (opsional). |
 
-Ubah lewat environment `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` **sebelum** seeding/pertama kali dijalankan (atau jalankan ulang `npm run db:seed` setelah mengubah `ADMIN_PASSWORD` untuk memperbarui hash). Kredensial admin asli **tidak** ditampilkan di halaman login; petunjuk akun demo bersifat opsional lewat `NEXT_PUBLIC_SHOW_DEMO_HINT=true` + `NEXT_PUBLIC_DEMO_EMAIL` + `NEXT_PUBLIC_DEMO_PASSWORD` (default nonaktif).
+Fed ke database saat `db:seed`. Jika variabel tidak diset, seed **melewati** pembuatan admin dan mencetak peringatan. Kredensial admin asli **tidak** ditampilkan di halaman login; petunjuk akun demo bersifat opsional lewat `NEXT_PUBLIC_SHOW_DEMO_HINT=true` + `NEXT_PUBLIC_DEMO_EMAIL` + `NEXT_PUBLIC_DEMO_PASSWORD` (default nonaktif).
 
 ---
 
@@ -101,11 +104,15 @@ Lihat [`.env.example`](./.env.example).
 
 | Variabel | Default | Keterangan |
 | --- | --- | --- |
-| `ADMIN_EMAIL` | `admin.drthimati@gmail.com` | Email akun admin awal. |
-| `ADMIN_PASSWORD` | `qm0IruZ7` | Kata sandi admin awal. Ganti sebelum publikasi. |
+| `DB_HOST` | `127.0.0.1` | Host server MySQL. |
+| `DB_PORT` | `3306` | Port MySQL. |
+| `DB_USER` | `root` | User MySQL. |
+| `DB_PASSWORD` | _(kosong)_ | Sandi MySQL. |
+| `DB_NAME` | `himati_hima_ti` | Nama database MySQL. |
+| `ADMIN_EMAIL` | _(wajib)_ | Email akun admin awal. |
+| `ADMIN_PASSWORD` | _(wajib)_ | Kata sandi akun admin awal. |
 | `ADMIN_NAME` | `Admin Rumah Tangga` | Nama admin yang tampil di audit log. |
 | `COOKIE_SECURE` | `false` | Set `true` bila aplikasi diakses lewat HTTPS. |
-| `DATABASE_PATH` | `./data/app.db` | Lokasi file SQLite (relatif terhadap root proyek atau absolut). |
 | `NEXT_PUBLIC_BRAND_LOGO_PATH` | `/assets/logo-himati.png` | Path logo organisasi. |
 | `NEXT_PUBLIC_SHOW_DEMO_HINT` | `false` | Tampilkan petunjuk akun demo di halaman login (hanya bila `NEXT_PUBLIC_DEMO_EMAIL` & `NEXT_PUBLIC_DEMO_PASSWORD` diisi). |
 | `NEXT_PUBLIC_DEMO_EMAIL` | _(kosong)_ | Email contoh untuk petunjuk akun demo (opsional). |
@@ -365,8 +372,8 @@ Checklist manual yang sudah diverifikasi di browser:
   - **Batasan Netlify**: data di `/tmp` **tidak persisten dan tidak dibagi antar instance Functions** — pengajuan/pembayaran/perubahan admin bisa hilang saat cold start/redeploy atau tidak terlihat di instance lain, dan unggahan foto/surat ikut hilang. Untuk penggunaan nyata dengan database & unggahan, pakai host Node.js dengan disk persisten (VPS, Render/Railway dengan volume, dsb.). Di Netlify, set env `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, dan `AUTH_SECRET` (nilai acak panjang) lewat Site configuration → Environment variables.
 - Di balik reverse proxy HTTPS, set `COOKIE_SECURE=true` dan naikkan batas ukuran body (mis. Nginx `client_max_body_size 50m`) agar unggahan 5 foto × 8 MB tidak ditolak proxy.
 - Pastikan direktori `data/` dan `storage/uploads/` dapat ditulis dan ikut dipersistenkan/di-backup.
-- SQLite cocok untuk satu instance aplikasi; hindari menjalankan banyak replika yang menulis ke file DB yang sama.
-- Sebelum publikasi: ganti `ADMIN_PASSWORD` (default saat ini `qm0IruZ7`), periksa kembali rekening/QRIS/nomor WhatsApp konfirmasi di `PAYMENT_INFO` (`src/config/brand.ts`) dan nomor WhatsApp kedua CP di menu **Contact Person**, serta unggah foto asli barang lewat panel admin.
+- Dibangun untuk **MySQL permanen** (Laragon / host online / VPS dengan disk persisten). Konfigurasi lewat `DB_*` (`src/db/index.ts`).
+- Sebelum publikasi: pastikan `ADMIN_EMAIL`/`ADMIN_PASSWORD` sudah diset (tidak ada default di source), periksa kembali rekening/QRIS/nomor WhatsApp konfirmasi di `PAYMENT_INFO` (`src/config/brand.ts`) dan nomor WhatsApp kedua CP di menu **Contact Person**, serta unggah foto asli barang lewat panel admin.
 - Pembayaran bersifat **verifikasi manual** oleh admin (tidak ada webhook payment gateway): pemohon transfer ke Bank Mandiri / scan QRIS lalu konfirmasi via WhatsApp dan menandai sudah bayar; admin mengecek mutasi rekening/QRIS/tunai lalu mengonfirmasi LUNAS.
 
 ---
@@ -375,6 +382,5 @@ Checklist manual yang sudah diverifikasi di browser:
 
 - Foto barang asli belum tersedia → barang tanpa foto memakai cover grafis; unggah lewat **Admin → Barang → Edit**.
 - YouTube dan Email/Website sengaja nonaktif sampai akun/tautannya tersedia.
-- Password admin awal (`qm0IruZ7`, email `admin.drthimati@gmail.com`) dipakai untuk akun admin default — simpan baik-baik dan ganti sebelum publikasi bila perlu. Kredensial ini tidak ditampilkan di halaman login.
 - **QRIS di data seed sudah QRIS resmi "HIMA TI, Konter"** (NMID `ID1026591366947`, mode gambar statis dari `public/assets/qris-himati.jpg`) dan informasi transfer Bank Mandiri a.n. SITI FATONAH (`1480026059579`) + konfirmasi WhatsApp `+62 838-1341-6348` sudah terpasang di `/tiket`, `/ajukan`, dan `/admin/pembayaran`. Karena QRIS statis, pemohon wajib memasukkan nominal tagihan secara manual di aplikasi pembayaran. Bila QRIS berganti, unggah gambar/payload baru lewat `/admin/pembayaran`.
 - Basis data contoh (`npm run db:seed`) berisi 16 barang, **8 transaksi** dengan berbagai status (termasuk `0005` & `0007` peminjaman multi-barang, `0006` penyewaan tanpa surat, serta `0008` penyewaan selesai dikembalikan dengan tagihan QRIS Rp 275.000 yang siap diuji di `/tiket`), **6 dokumen** surat (2 `PENDING`, 3 `VALID`, 1 `REVISI`), **4 tagihan pembayaran** (`0001`, `0003`, `0006`, `0008` — semua `BELUM_BAYAR`), 2 CP (Ayip & Dika), serta **7 konten** Berita & Acara (4 berita + 3 acara mendatang dengan 6 poster PNG 1080×1350).

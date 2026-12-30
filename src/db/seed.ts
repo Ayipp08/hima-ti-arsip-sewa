@@ -738,9 +738,15 @@ async function ensureSeedPosts(db: SeedDb): Promise<void> {
 }
 
 async function ensureAdminUser(db: SeedDb): Promise<void> {
-  const email = (process.env.ADMIN_EMAIL || "admin.drthimati@gmail.com").trim().toLowerCase();
-  const password = process.env.ADMIN_PASSWORD || "qm0IruZ7";
-  const nama = process.env.ADMIN_NAME || "Admin Rumah Tangga";
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password) {
+    console.warn(
+      "[seed] Lewati pembuatan admin: set ADMIN_EMAIL & ADMIN_PASSWORD di environment.",
+    );
+    return;
+  }
+  const nama = process.env.ADMIN_NAME || "Admin";
   const existingRows = await db.select().from(users).where(eq(users.email, email)).limit(1);
   const existing = existingRows[0];
   if (!existing) {
@@ -749,25 +755,26 @@ async function ensureAdminUser(db: SeedDb): Promise<void> {
       nama,
       peran: "ADMIN",
       passwordHash: await hashPassword(password),
+      aktif: 1,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
+    console.log(`[seed] Akun admin dibuat: ${email}`);
     return;
   }
-  if (
-    existing.peran !== "ADMIN" &&
-    (process.env.ADMIN_PASSWORD || true)
-  ) {
+  if (existing.peran !== "ADMIN") {
     await db
       .update(users)
       .set({ peran: "ADMIN", updatedAt: new Date() })
       .where(eq(users.id, existing.id));
   }
-  if (process.env.ADMIN_PASSWORD && !(await verifyPassword(process.env.ADMIN_PASSWORD, existing.passwordHash))) {
+  if (!(await verifyPassword(password, existing.passwordHash))) {
     await db
       .update(users)
-      .set({ passwordHash: await hashPassword(process.env.ADMIN_PASSWORD), updatedAt: new Date() })
+      .set({ passwordHash: await hashPassword(password), updatedAt: new Date() })
       .where(eq(users.id, existing.id));
+  } else {
+    console.log(`[seed] Admin sudah aktif & kata sandi sesuai: ${email}`);
   }
 }
 

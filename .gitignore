@@ -26,3 +26,6 @@ next-env.d.ts
 *.pem
 npm-debug.log*
 .vscode/
+
+# build cache
+tsconfig.tsbuildinfo
